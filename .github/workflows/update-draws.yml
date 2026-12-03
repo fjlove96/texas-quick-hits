@@ -1,6 +1,8 @@
 name: Auto Update Texas Lotto CSV
 
 on:
+  push:
+    branches: [ main ]
   schedule:
     # Runs Mon, Wed, Sat at 10:30 PM CT & 11:30 PM CT
     - cron: '30 3 * * 0,2,4'
