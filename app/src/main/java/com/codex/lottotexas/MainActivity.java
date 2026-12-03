@@ -491,9 +491,9 @@ public class MainActivity extends Activity {
         nextY.setOnClickListener(v -> { selectedYear++; render(); });
         content.addView(yearPicker, margin(0, 8));
 
-        int currentM = latestDate != null ? latestDate.getMonthValue() : LocalDate.now().getMonthValue();
-        int currentQ = latestDate != null ? quarterOf(latestDate) : quarterOf(LocalDate.now());
-        int currentY = latestDate != null ? latestDate.getYear() : LocalDate.now().getYear();
+        int currentM = LocalDate.now().getMonthValue();
+        int currentQ = quarterOf(LocalDate.now());
+        int currentY = LocalDate.now().getYear();
 
         boolean isNotCurrent = ("Month".equals(mode) && (selectedMonth != currentM || selectedYear != currentY))
                 || ("Quarter".equals(mode) && (selectedQuarter != currentQ || selectedYear != currentY));
@@ -1998,6 +1998,7 @@ public class MainActivity extends Activity {
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(0, dp(10), 0, dp(14));
+                row.setOnClickListener(v -> showDrawAnalysisDialog(draw));
 
                 LinearLayout topRow = new LinearLayout(this);
                 topRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -2089,6 +2090,74 @@ public class MainActivity extends Activity {
                 })
                 .create();
 
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawable(roundBorder(CARD_BG, 0xFF0EA5E9, 20));
+        }
+        dialog.show();
+    }
+
+    private void showDrawAnalysisDialog(Draw draw) {
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout layout = new LinearLayout(this);
+        layout.setOrientation(LinearLayout.VERTICAL);
+        layout.setPadding(dp(20), dp(16), dp(20), dp(16));
+        layout.setBackgroundColor(CARD_BG);
+        scroll.addView(layout);
+
+        layout.addView(text("📊 Draw Analysis", 18, INK, true));
+        layout.addView(text("Results for " + draw.date().format(DATE_FORMAT), 12, MUTED, false), margin(2, 12));
+
+        LinearLayout cardView = card(false);
+        cardView.setBackground(roundBorder(0xFF1E293B, 0xFF0EA5E9, 14));
+
+        LinearLayout numRow = new LinearLayout(this);
+        numRow.setOrientation(LinearLayout.HORIZONTAL);
+        numRow.setGravity(Gravity.CENTER_VERTICAL);
+        for (int num : draw.numbers()) {
+            TextView badge = text(String.format(Locale.US, "%02d", num), 12, Color.WHITE, true);
+            badge.setGravity(Gravity.CENTER);
+            badge.setPadding(dp(8), dp(4), dp(8), dp(4));
+            badge.setBackground(roundBorder(0xFF334155, 0xFF64748B, 16));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, dp(4), 0);
+            numRow.addView(badge, lp);
+        }
+        cardView.addView(numRow, margin(0, 8));
+
+        cardView.addView(divider(), margin(8, 8));
+        cardView.addView(text(analyzeDrawComposition(draw.numbers()), 12, INK, false), margin(0, 8));
+
+        cardView.addView(divider(), margin(8, 8));
+        cardView.addView(text("STATISTICAL BREAKDOWN OF WINNING NUMBERS", 10, MUTED, true), margin(0, 6));
+
+        List<PeriodBucket> buckets = historicalBuckets();
+        ArrayList<Stat> stats = calculateStats(buckets);
+
+        int sumPercent = 0;
+        for (int num : draw.numbers()) {
+            boolean foundStat = false;
+            for (Stat stat : stats) {
+                if (stat.number == num) {
+                    foundStat = true;
+                    sumPercent += stat.percent;
+                    String detail = "#" + String.format(Locale.US, "%02d", num) + "  ·  " + stat.hits + "/" + stat.eligible + " periods  ·  " + stat.percent + "%";
+                    cardView.addView(text(detail, 11, INK, false), margin(0, 2));
+                }
+            }
+            if (!foundStat) {
+                cardView.addView(text("#" + String.format(Locale.US, "%02d", num) + "  ·  New / Ineligible in this era", 11, MUTED, false), margin(0, 2));
+            }
+        }
+        int avgPercent = Math.round((float) sumPercent / 6f);
+        cardView.addView(divider(), margin(6, 6));
+        cardView.addView(text("Average Historical Hit Rate: " + avgPercent + "%", 11, BLUE, true));
+
+        layout.addView(cardView, margin(0, 10));
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setView(scroll)
+                .setPositiveButton("Close", null)
+                .create();
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(roundBorder(CARD_BG, 0xFF0EA5E9, 20));
         }
@@ -2875,6 +2944,31 @@ public class MainActivity extends Activity {
             joiner.add("" + value);
         }
         return joiner.toString();
+    }
+
+    private String analyzeDrawComposition(int[] picks) {
+        if (picks == null || picks.length != 6) return "";
+        int sum = 0;
+        int odds = 0;
+        int lows = 0;
+        int[] sorted = picks.clone();
+        java.util.Arrays.sort(sorted);
+        int consecutives = 0;
+
+        for (int i = 0; i < sorted.length; i++) {
+            sum += sorted[i];
+            if (sorted[i] % 2 != 0) odds++;
+            if (sorted[i] <= 27) lows++;
+            if (i > 0 && sorted[i] == sorted[i - 1] + 1) {
+                consecutives++;
+            }
+        }
+        int evens = 6 - odds;
+        int highs = 6 - lows;
+        String sweetSpot = (sum >= 125 && sum <= 205) ? "🎯 Sweet Spot (Bell Curve)" : "⚠️ Outside Normal Curve";
+
+        return String.format(Locale.US, "📊 Composition Analysis:\n• Sum: %d (%s)\n• Odd/Even: %d Odd / %d Even\n• Low/High (1-27/28-54): %d Low / %d High\n• Consecutive Pairs: %d",
+                sum, sweetSpot, odds, evens, lows, highs, consecutives);
     }
 
     private LinearLayout card(boolean isPrimary) {
