@@ -4,11 +4,11 @@ on:
   push:
     branches: [ main ]
   schedule:
-    # Lotto Texas draws at 10:12 PM CT on Mon, Wed, Sat (which is early next morning in UTC: Sun, Tue, Thu UTC)
-    # Run 1: 15 minutes after draw (10:27 PM CT = 04:27 UTC)
-    - cron: '27 4 * * 0,2,4'
-    # Run 2: 1 hour after that as a backup (11:27 PM CT = 05:27 UTC)
-    - cron: '27 5 * * 0,2,4'
+    # Lotto Texas draws at 10:12 PM CT on Mon, Wed, Sat (Sun, Tue, Thu UTC)
+    # Run 1: 10:30 PM CT = 04:30 UTC
+    - cron: '30 4 * * 0,2,4'
+    # Run 2: 11:30 PM CT = 05:30 UTC (Backup run)
+    - cron: '30 5 * * 0,2,4'
   workflow_dispatch: # Allows manual 1-click trigger anytime on GitHub!
 
 permissions:
